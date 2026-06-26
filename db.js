@@ -37,4 +37,33 @@ function getSchema(db) {
   return out;
 }
 
-module.exports = { createDatabase, createTable, dropTable, getSchema };
+function matchesType(type, value) {
+  if (type === 'varchar') return typeof value === 'string';
+  if (type === 'int') return Number.isInteger(value);
+  return false;
+}
+
+function validateRow(table, row, { partial }) {
+  for (const col of Object.keys(row)) {
+    if (!(col in table.schema)) {
+      throw new Error(`Unknown column "${col}"`);
+    }
+  }
+  for (const [col, type] of Object.entries(table.schema)) {
+    if (!(col in row)) {
+      if (partial) continue;
+      throw new Error(`Missing column "${col}"`);
+    }
+    if (!matchesType(type, row[col])) {
+      throw new Error(`Column "${col}" expects ${type}, got ${JSON.stringify(row[col])}`);
+    }
+  }
+}
+
+function insert(db, tableName, row) {
+  const table = getTable(db, tableName);
+  validateRow(table, row, { partial: false });
+  table.rows.push({ ...row });
+}
+
+module.exports = { createDatabase, createTable, dropTable, getSchema, insert };
