@@ -66,4 +66,34 @@ function insert(db, tableName, row) {
   table.rows.push({ ...row });
 }
 
-module.exports = { createDatabase, createTable, dropTable, getSchema, insert };
+function matchFilter(row, filter) {
+  if (!filter) return true;
+  return Object.entries(filter).every(([k, v]) => row[k] === v);
+}
+
+function select(db, tableName, filter) {
+  const table = getTable(db, tableName);
+  return table.rows.filter(r => matchFilter(r, filter)).map(r => ({ ...r }));
+}
+
+function update(db, tableName, filter, changes) {
+  const table = getTable(db, tableName);
+  validateRow(table, changes, { partial: true });
+  let count = 0;
+  for (const row of table.rows) {
+    if (matchFilter(row, filter)) {
+      Object.assign(row, changes);
+      count++;
+    }
+  }
+  return count;
+}
+
+function remove(db, tableName, filter) {
+  const table = getTable(db, tableName);
+  const before = table.rows.length;
+  table.rows = table.rows.filter(r => !matchFilter(r, filter));
+  return before - table.rows.length;
+}
+
+module.exports = { createDatabase, createTable, dropTable, getSchema, insert, select, update, remove };
